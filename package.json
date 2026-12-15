@@ -1,0 +1,27 @@
+{
+  "name": "dsh-lifecycle",
+  "version": "1.1.0",
+  "description": "掌控台 · DSH restart, shutdown and Windows sign-in startup",
+  "type": "module",
+  "main": "./host.js",
+  "exports": { ".": "./host.js", "./client": "./client.js", "./package.json": "./package.json" },
+  "files": ["host.js", "client.js", "cordis.patch.yml", "platform", "README.md"],
+  "meta": { "title": "掌控台", "description": "重启、关闭 DSH 与 Windows 登录自启" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "immediately": true, "inject": ["@deepseek-ai/dsh-client-ui-sidebar"] }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh-client-ui-sidebar": ">=0.3.0-rc.2 <0.4.0",
+    "@deepseek-ai/dsh-host-webserver": ">=0.3.0-rc.2 <0.4.0",
+    "react": "^18.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-client-ui-sidebar": { "optional": true },
+    "@deepseek-ai/dsh-host-webserver": { "optional": true },
+    "react": { "optional": true }
+  },
+  "scripts": { "test": "node --test test/*.test.js" }
+}
