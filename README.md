@@ -2,25 +2,26 @@
 
 左侧栏固定显示「掌控台」。主面板仅包含重启 DSH、关闭 DSH、开机自启。操作对象是 DSH 应用。语言和颜色跟随宿主，支持简体中文与英文。没有额外托盘、常驻服务或设置页。
 
-## Windows 桌面版安装
+## 安装
 
-按本机 Desktop 0.3.0-rc.2 和 Cordis 4.2.0 的接口开发。先打开过一次 DSH 以初始化 desktop profile。保存工作，从 DSH 原有应用菜单选择「退出」完全退出，点窗口右上角关闭可能只会隐藏窗口。在独立 PowerShell 中执行以下命令，安装包路径根据存放位置调整。
+面向 DSH Desktop 0.3.0-rc.2（Cordis 4.2.0）的接口开发。先打开过一次 DSH 以初始化 desktop profile。保存工作，从 DSH 原有应用菜单选择「退出」完全退出，点窗口右上角关闭可能只会隐藏窗口。然后安装：
 
 ```powershell
-$cli = 'D:\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd'
-$pkg = 'E:\DeepSeek Harness\一般事项\dsh-lifecycle\dsh-lifecycle-1.1.0.tgz'
-& $cli plugin --profile desktop add $pkg
+# 从 GitHub 仓库安装
+dsh plugin --profile desktop add github:kukafeiii/dsh-lifecycle
+# 或使用仓库内的预构建安装包
+dsh plugin --profile desktop add .\dsh-lifecycle-1.1.0.tgz
 ```
 
-再正常打开 DSH。保留本地安装包供未来重新安装。宿主提供 Cordis、Sidebar、WebServer 和 React。包仅声明这四个 peer，标记 optional 以避免包管理器自动下载副本。无需在源码目录执行 npm install。
+再正常打开 DSH。宿主提供 Cordis、Sidebar、WebServer 和 React。包仅声明这四个 peer，标记 optional 以避免包管理器自动下载副本。无需在源码目录执行 npm install。
 
 ### Web 版安装
 
-选择实际使用的 profile。使用上述 `$cli` 和 `$pkg`，在 Web 服务停止后运行以下命令。
+选择实际使用的 profile。在 Web 服务停止后运行以下命令。
 
 ```powershell
-& $cli plugin --profile web add $pkg
-& $cli web --host 127.0.0.1 --port 35186
+dsh plugin --profile web add github:kukafeiii/dsh-lifecycle
+dsh web --host 127.0.0.1 --port 35186
 ```
 
 端口可以替换为本机空闲端口。仅支持本机回环访问，使用宿主给出的正常浏览器入口。桌面版和 Web 版分别安装，建议只在常用版本启用自启。
@@ -37,10 +38,9 @@ $pkg = 'E:\DeepSeek Harness\一般事项\dsh-lifecycle\dsh-lifecycle-1.1.0.tgz'
 先在插件面板关闭自启。完全退出应用后，在独立 PowerShell 执行与安装 profile 对应的一条卸载命令。
 
 ```powershell
-$cli = 'D:\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd'
-& $cli plugin --profile desktop remove dsh-lifecycle
-# Web 版使用下面这条
-# & $cli plugin --profile web remove dsh-lifecycle
+dsh plugin --profile desktop remove dsh-lifecycle
+# Web 版
+dsh plugin --profile web remove dsh-lifecycle
 ```
 
 若先卸载了插件，按 Win+R，输入 `shell:startup`。检查 `DSH Lifecycle.lnk` 的属性，说明为 `DSH Lifecycle (dsh-lifecycle)` 且目标为所用 DSH 时，删除这一项即可。从 1.0.x 升级但尚未再次开启自启时，此处可能仍是 `DSH Sentinel.lnk`，说明为 `DSH Sentinel (@local/dsh-sentinel)`，同样属于本插件。快捷方式独立于插件包，移动 DSH 或更换 Web 端口前应先关掉自启。
