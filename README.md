@@ -6,7 +6,7 @@
 
 面向 DSH Desktop 0.3.0-rc.2（Cordis 4.2.0）开发。先打开一次 DSH 初始化 desktop profile。保存工作，从 DSH 应用菜单选择「退出」。窗口右上角的关闭按钮可能只会隐藏窗口。在安装包所在目录打开 PowerShell，使用桌面版随附的 `dsh` 命令。如果命令尚未加入 PATH，可用 `&` 加安装目录下 `resources\runtime\cli\bin\dsh.cmd` 的完整路径调用。
 
-本插件原包名为 `dsh-lifecycle`，原 GitHub 仓库地址现重定向到 `https://github.com/kukafeiii/dsh-powerhub`。升级时先从对应 profile 移除旧包，避免出现两个侧栏入口；已有登录启动项会由新包识别并迁移。
+本插件原包名为 `dsh-lifecycle`，现使用 `dsh-powerhub`，版本仍为 `1.1.0`。从旧版升级时先卸载旧包，避免重复侧栏入口；已有登录启动项会由新版识别并迁移。
 
 ```powershell
 # 仅从本项目旧版升级时执行下一行
