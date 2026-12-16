@@ -1,9 +1,9 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-lifecycle',
+  id: 'dsh-powerhub',
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const key = 'dsh-lifecycle'
+    const key = 'dsh-powerhub'
     const dictionaries = {
       zh: {
         title: '掌控台', restart: '重启 DSH', shutdown: '关闭 DSH', startup: '开机自启',
@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
         waiting: '正在等待 DSH 重启…', timeout: '尚未检测到新实例，请检查 DSH 是否已启动。'
       },
       en: {
-        title: 'Control Center', restart: 'Restart DSH', shutdown: 'Shut down DSH', startup: 'Start at sign-in',
+        title: 'PowerHub', restart: 'Restart DSH', shutdown: 'Shut down DSH', startup: 'Start at sign-in',
         restartHint: 'Exit this instance and launch DSH again.', shutdownHint: 'Scheduled tasks pause while DSH is closed.',
         on: 'On. DSH will start when you sign in to Windows.', off: 'Off. Start DSH manually after sign-in.',
         unsupported: 'Start at sign-in is only available on Windows.', conflict: 'A different startup entry has this name. It was left intact.',
@@ -59,12 +59,12 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M6 12h3l2-4 2 8 2-4h3' }))
     }
     async function request(action, instance) {
-      const headers = { 'X-Dsh-Lifecycle': action }
+      const headers = { 'X-Dsh-PowerHub': action }
       if (instance) {
-        headers['X-Dsh-Lifecycle-Instance'] = instance
-        if (['restart', 'shutdown'].includes(action)) headers['X-Dsh-Lifecycle-Confirm'] = action
+        headers['X-Dsh-PowerHub-Instance'] = instance
+        if (['restart', 'shutdown'].includes(action)) headers['X-Dsh-PowerHub-Confirm'] = action
       }
-      const response = await fetch('/_dsh-lifecycle', {
+      const response = await fetch('/_dsh-powerhub', {
         headers, method: instance ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(12000)
       })
       if (!response.ok) throw Error(String(response.status))
@@ -72,7 +72,7 @@ window.__ModuleLoader__.load({
     }
     const menu = () => document.querySelector('[data-windows-menu]')?.shadowRoot?.querySelector('[role=menuitem]')
     function apply(ctx) {
-      ctx.effect(() => ctx.locale.register(key, dictionaries), 'sentinel: messages')
+      ctx.effect(() => ctx.locale.register(key, dictionaries), 'dsh-powerhub: messages')
       const t = ctx.locale.bind(key)
       function Panel() {
         const [state, set] = React.useState(null)

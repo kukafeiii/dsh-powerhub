@@ -22,7 +22,7 @@ function fixture(overrides = {}) {
     const result = {}
     await handler({
       method: ['read', 'ping'].includes(action) ? 'GET' : 'POST', socket: { remoteAddress: '127.0.0.1' },
-      headers: { host: 'localhost:1234', origin: 'http://localhost:1234', 'x-dsh-lifecycle': action, ...headers }
+      headers: { host: 'localhost:1234', origin: 'http://localhost:1234', 'x-dsh-powerhub': action, ...headers }
     }, { writeHead(code) { result.code = code }, end(body) { result.data = JSON.parse(body) } })
     return result
   }
@@ -34,7 +34,7 @@ test('Cordis attaches one authenticated route and releases it', () => {
   apply({ get() {}, effect(fn) { dispose = fn() }, webServer: { register(r) { route = r; return () => { removed = true } } } })
   assert.equal(route.auth, 'required')
   assert.equal(route.kind, 'exact')
-  assert.equal(route.path, '/_dsh-lifecycle')
+  assert.equal(route.path, '/_dsh-powerhub')
   dispose()
   assert.equal(removed, true)
 })
@@ -42,11 +42,11 @@ test('Cordis attaches one authenticated route and releases it', () => {
 for (const action of ['restart', 'shutdown']) test(`${action} requires confirmation and coalesces repeats`, async () => {
   const { send, log } = fixture()
   const { instance } = (await send('read')).data
-  const headers = { 'x-dsh-lifecycle-instance': instance }
+  const headers = { 'x-dsh-powerhub-instance': instance }
   assert.equal((await send(action, headers)).code, 400)
-  headers['x-dsh-lifecycle-confirm'] = action
+  headers['x-dsh-powerhub-confirm'] = action
   assert.equal((await send(action, { ...headers, origin: undefined })).code, 403)
-  assert.equal((await send(action, { ...headers, 'x-dsh-lifecycle-instance': 'stale' })).code, 409)
+  assert.equal((await send(action, { ...headers, 'x-dsh-powerhub-instance': 'stale' })).code, 409)
   assert.equal((await send(action, headers)).code, 202)
   assert.equal((await send(action, headers)).code, 409)
   assert.deepEqual(log, [action])
@@ -57,7 +57,7 @@ test('desktop forwarding, unsupported startup and restart failure', async () => 
   const { send } = fixture({ desktop: true, startup: async () => 'unsupported', power: async () => { throw Error() } })
   const state = (await send('read')).data
   assert.equal(state.startup, 'unsupported')
-  const headers = { origin: undefined, 'x-dsh-lifecycle-instance': state.instance, 'x-dsh-lifecycle-confirm': 'restart' }
+  const headers = { origin: undefined, 'x-dsh-powerhub-instance': state.instance, 'x-dsh-powerhub-confirm': 'restart' }
   assert.equal((await send('enable', headers)).code, 409)
   assert.equal((await send('restart', headers)).code, 503)
   assert.equal((await send('read')).data.busy, false)
@@ -78,16 +78,17 @@ test('sidebar and main panel share a key, localized labels match the manifest', 
   assert.equal(entry.id, main.key)
   assert.equal(entry.label(), '掌控台')
   assert.equal(messages.zh.title, entry.label())
-  assert.equal(messages.en.title, 'Control Center')
+  assert.equal(messages.en.title, 'PowerHub')
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.equal(manifest.name, 'dsh-lifecycle')
-  assert.equal(manifest.meta.title, entry.label())
+  assert.equal(manifest.name, 'dsh-powerhub')
+  assert.equal(manifest.meta.title, manifest.name)
+  assert.equal(entry.id, manifest.name)
   assert.equal(loaderId, manifest.name)
   assert.deepEqual(Object.keys(messages.zh).sort(), Object.keys(messages.en).sort())
 })
 
 test('real Windows shortcut round trip, foreign conflict and legacy migration', { skip: process.platform !== 'win32' }, async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-lifecycle-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-powerhub-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const action = (op, target = process.execPath, folder = dir) => startup(op, [target], folder)
   assert.equal(await action('read'), 'off')
@@ -97,26 +98,32 @@ test('real Windows shortcut round trip, foreign conflict and legacy migration', 
   assert.equal(await action('disable'), 'off')
   assert.equal(await action('read'), 'off')
 
-  // A shortcut written by 1.0.x keeps the old name and marker. It must still read
-  // as enabled, and enabling must migrate it instead of leaving a duplicate entry.
-  const legacy = join(dir, 'DSH Sentinel.lnk')
-  await promisify(execFile)(powershell, ['-NoProfile', '-NonInteractive', '-Command',
-    `$s=New-Object -ComObject WScript.Shell;$l=$s.CreateShortcut('${legacy}');` +
-    `$l.TargetPath='${process.execPath}';$l.Arguments='';` +
-    `$l.Description='DSH Sentinel (@local/dsh-sentinel)';$l.Save()`], { windowsHide: true })
-  assert.equal(existsSync(legacy), true)
-  assert.equal(await action('read'), 'on')
-  assert.equal(await action('enable'), 'on')
-  assert.equal(existsSync(legacy), false)
-  assert.equal(await action('disable'), 'off')
-  assert.equal(existsSync(join(dir, 'DSH Lifecycle.lnk')), false)
+  const current = join(dir, 'DSH PowerHub.lnk')
+  for (const [filename, marker] of [
+    ['DSH Sentinel.lnk', 'DSH Sentinel (@local/dsh-sentinel)'],
+    ['DSH Lifecycle.lnk', 'DSH Lifecycle (dsh-lifecycle)']
+  ]) {
+    const legacy = join(dir, filename)
+    await promisify(execFile)(powershell, ['-NoProfile', '-NonInteractive', '-Command',
+      '$s=New-Object -ComObject WScript.Shell;$l=$s.CreateShortcut($env:LINK_PATH);' +
+      '$l.TargetPath=$env:LINK_TARGET;$l.Description=$env:LINK_MARKER;$l.Save()'],
+      { windowsHide: true, env: { ...process.env, LINK_PATH: legacy, LINK_TARGET: process.execPath, LINK_MARKER: marker } })
+    assert.equal(await action('read'), 'on')
+    assert.equal(existsSync(legacy), true)
+    assert.equal(existsSync(current), false)
+    assert.equal(await action('enable'), 'on')
+    assert.equal(existsSync(legacy), false)
+    assert.equal(existsSync(current), true)
+    assert.equal(await action('disable'), 'off')
+    assert.equal(existsSync(current), false)
+  }
 
   // A foreign file under the current name is reported, never overwritten.
   await mkdir(join(dir, 'keep'), { recursive: true })
   await writeFile(join(dir, 'keep', 'x.txt'), 'x')
-  await copyFile(new URL('../package.json', import.meta.url), join(dir, 'DSH Lifecycle.lnk'))
+  await copyFile(new URL('../package.json', import.meta.url), current)
   assert.equal(await action('read'), 'conflict')
   assert.equal(await action('enable'), 'conflict')
   assert.equal(await action('disable'), 'conflict')
-  assert.equal(existsSync(join(dir, 'DSH Lifecycle.lnk')), true)
+  assert.equal(existsSync(current), true)
 })

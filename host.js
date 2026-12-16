@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { controls } from './platform/control.js'
 
-export const name = 'dsh-lifecycle'
+export const name = 'dsh-powerhub'
 export const inject = ['webServer']
 const local = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 
@@ -14,7 +14,7 @@ export function makeHandler(system) {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
       res.end(JSON.stringify(data))
     }
-    const { host, origin, 'x-dsh-lifecycle': action } = req.headers
+    const { host, origin, 'x-dsh-powerhub': action } = req.headers
     if (!local.has(req.socket.remoteAddress) || !/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) return send(403, {})
     // Electron's dsh-app://app bridge removes Origin before forwarding to WebServer.
     const expected = `${req.socket.encrypted ? 'https' : 'http'}://${host}`
@@ -25,7 +25,7 @@ export function makeHandler(system) {
       return send(200, { instance, startup, desktop: system.desktop, canPower: system.canPower, busy, last })
     }
     if (req.method !== 'POST') return send(405, {})
-    if (req.headers['x-dsh-lifecycle-instance'] !== instance) return send(409, {})
+    if (req.headers['x-dsh-powerhub-instance'] !== instance) return send(409, {})
     if (!['enable', 'disable', 'restart', 'shutdown'].includes(action)) return send(400, {})
     if (busy) return send(409, {})
     busy = true
@@ -35,7 +35,7 @@ export function makeHandler(system) {
         busy = false
         return send(['on', 'off'].includes(startup) ? 200 : 409, { startup })
       }
-      if (req.headers['x-dsh-lifecycle-confirm'] !== action || !system.canPower) {
+      if (req.headers['x-dsh-powerhub-confirm'] !== action || !system.canPower) {
         busy = false
         return send(400, {})
       }
@@ -53,6 +53,6 @@ export function makeHandler(system) {
 
 export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
-    kind: 'exact', path: '/_dsh-lifecycle', auth: 'required', handler: makeHandler(controls(ctx))
-  }), 'dsh-lifecycle: local controls')
+    kind: 'exact', path: '/_dsh-powerhub', auth: 'required', handler: makeHandler(controls(ctx))
+  }), 'dsh-powerhub: local controls')
 }

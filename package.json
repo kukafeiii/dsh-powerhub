@@ -1,17 +1,37 @@
 {
-  "name": "dsh-lifecycle",
+  "name": "dsh-powerhub",
   "version": "1.1.0",
-  "description": "掌控台 · DSH restart, shutdown and Windows sign-in startup",
-  "repository": { "type": "git", "url": "git+https://github.com/kukafeiii/dsh-lifecycle.git" },
-  "homepage": "https://github.com/kukafeiii/dsh-lifecycle",
+  "description": "dsh-powerhub · DSH restart, shutdown and Windows sign-in startup",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kukafeiii/dsh-powerhub.git"
+  },
+  "homepage": "https://github.com/kukafeiii/dsh-powerhub",
   "type": "module",
   "main": "./host.js",
-  "exports": { ".": "./host.js", "./client": "./client.js", "./package.json": "./package.json" },
-  "files": ["host.js", "client.js", "cordis.patch.yml", "platform", "README.md"],
-  "meta": { "title": "掌控台", "description": "重启、关闭 DSH 与 Windows 登录自启" },
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "host.js",
+    "client.js",
+    "cordis.patch.yml",
+    "platform",
+    "README.md"
+  ],
+  "meta": {
+    "title": "dsh-powerhub",
+    "description": "掌控台 · 重启、关闭 DSH 与 Windows 登录自启"
+  },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
-    "client": { "platform": "web", "immediately": true, "inject": ["@deepseek-ai/dsh-client-ui-sidebar"] }
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-sidebar"]
+    }
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.0",
@@ -25,5 +45,7 @@
     "@deepseek-ai/dsh-host-webserver": { "optional": true },
     "react": { "optional": true }
   },
-  "scripts": { "test": "node --test test/*.test.js" }
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
 }
