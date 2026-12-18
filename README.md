@@ -1,14 +1,14 @@
-# dsh-powerhub · 掌控台 1.1.1
+# dsh-powerhub · 掌控台 1.2.0
 
-左侧栏固定显示「掌控台」。主面板仅包含重启 DSH、关闭 DSH、开机自启。操作对象是 DSH 应用。语言和颜色跟随宿主，支持简体中文与英文。没有额外托盘、常驻服务或设置页。
+左侧栏固定显示「掌控台」，主面板包含重启 DSH、关闭 DSH、开机自启；会话标题栏右上角另有电源图标，下拉菜单提供刷新页面、重启 DSH、关闭 DSH。操作对象是 DSH 应用。语言和颜色跟随宿主，支持简体中文与英文。没有额外托盘、常驻服务或设置页。
 
 ## 安装
 
 面向 DSH Desktop 0.3.0-rc.2（Cordis 4.2.0）开发。先打开一次 DSH 初始化 desktop profile。保存工作，从 DSH 应用菜单选择「退出」。窗口右上角的关闭按钮可能只会隐藏窗口。在安装包所在目录打开 PowerShell，使用桌面版随附的 `dsh` 命令。如果命令尚未加入 PATH，可用 `&` 加安装目录下 `resources\runtime\cli\bin\dsh.cmd` 的完整路径调用。
 
-本插件原包名为 `dsh-lifecycle`，现使用 `dsh-powerhub`，当前版本 `1.1.1`。从旧版升级时先卸载旧包，避免重复侧栏入口；已有登录启动项会由新版识别并迁移。
+本插件原包名为 `dsh-lifecycle`，现使用 `dsh-powerhub`，当前版本 `1.2.0`。从旧版升级时先卸载旧包，避免重复侧栏入口；已有登录启动项会由新版识别并迁移。
 
-要求 DSH `>=0.3.0-rc.2`（`engines.dsh` 已限定）。1.1.1 起，插件路由除宿主自身的 `auth: 'required'` 准入外，还会在处理器入口调用宿主 `connection.requestRejection` / `connection.admit` 复核一次；宿主缺少该接口时默认拒绝（403），不会放行。
+要求 DSH `>=0.3.0-rc.2`（`engines.dsh` 已限定）。插件路由由宿主 `auth: 'required'` 把关；处理器入口还会优先调用宿主 `connection.requestRejection` / `connection.admit` 复核，宿主未提供该服务或调用失败时回落到路由准入与插件自身的回环地址、Host、Origin 校验。
 
 ```powershell
 # 仅从本项目旧版升级时执行下一行
@@ -16,7 +16,7 @@
 # 从 GitHub 安装
 dsh plugin --profile desktop add github:kukafeiii/dsh-powerhub
 # 或在已下载的安装包目录中运行：
-$pkg = (Resolve-Path -LiteralPath '.\dsh-powerhub-1.1.1.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-powerhub-1.2.0.tgz').Path
 dsh plugin --profile desktop add $pkg
 ```
 
@@ -30,7 +30,7 @@ dsh plugin --profile desktop add $pkg
 # 从 GitHub 安装
 dsh plugin --profile web add github:kukafeiii/dsh-powerhub
 # 或使用本地安装包
-$pkg = (Resolve-Path -LiteralPath '.\dsh-powerhub-1.1.1.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-powerhub-1.2.0.tgz').Path
 dsh plugin --profile web add $pkg
 dsh web --host 127.0.0.1 --port 35186
 ```
@@ -38,6 +38,8 @@ dsh web --host 127.0.0.1 --port 35186
 端口可以替换为本机空闲端口。仅支持本机回环访问，使用宿主给出的正常浏览器入口。桌面版和 Web 版分别安装，建议只在常用版本启用自启。
 
 ## 使用与实现
+
+会话标题栏右上角的电源图标提供下拉菜单：**刷新页面**只重建前端，**重启 DSH** 和 **关闭 DSH** 沿用与面板相同的二次确认和执行流程。若宿主没有渲染 `[data-conversation-header-corner]`，按钮会退到窗口右上角。
 
 1. 打开「掌控台」，点「重启 DSH」或「关闭 DSH」，再次确认。点取消或按 Esc 将返回。进行中的任务可能中断。
 2. **Windows 桌面版还需在弹出的原有应用菜单中点「退出」**。若宿主提示有活动任务，请自行决定是否继续。重启时从插件确认起有约 15 秒退出时间，等待助手在此期间检测到原桌面进程结束才启动一次同一可执行文件。若要放弃重启，关闭该菜单并保持 DSH 运行至等待结束。等待期间通过其他途径退出同一个进程也会触发重启。超过时限才退出需手动打开 DSH。

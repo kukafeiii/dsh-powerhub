@@ -3,10 +3,13 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    let createPortal = null
+    try { createPortal = require('react-dom').createPortal } catch { createPortal = null }
     const key = 'dsh-powerhub'
     const dictionaries = {
       zh: {
         title: '掌控台', restart: '重启 DSH', shutdown: '关闭 DSH', startup: '开机自启',
+        refresh: '刷新页面', menuLabel: '电源菜单',
         restartHint: '结束当前实例，随后重新启动。', shutdownHint: '退出后，定时任务将暂停运行。',
         on: '已开启，登录 Windows 后启动 DSH。', off: '已关闭，登录 Windows 后需手动启动。',
         unsupported: '仅支持 Windows 登录自启。', conflict: '同名启动项属于其他配置，已保留原项。',
@@ -20,6 +23,7 @@ window.__ModuleLoader__.load({
       },
       en: {
         title: 'PowerHub', restart: 'Restart DSH', shutdown: 'Shut down DSH', startup: 'Start at sign-in',
+        refresh: 'Refresh page', menuLabel: 'Power menu',
         restartHint: 'Exit this instance and launch DSH again.', shutdownHint: 'Scheduled tasks pause while DSH is closed.',
         on: 'On. DSH will start when you sign in to Windows.', off: 'Off. Start DSH manually after sign-in.',
         unsupported: 'Start at sign-in is only available on Windows.', conflict: 'A different startup entry has this name. It was left intact.',
@@ -53,6 +57,21 @@ window.__ModuleLoader__.load({
       .dss-panel dialog::backdrop {background:#0005}
       .dss-panel footer {margin-top:24px;display:flex;gap:10px;justify-content:flex-end}
     `
+    const headerCss = `
+      .dsh-hdr-btn {display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary,inherit);cursor:pointer;-webkit-app-region:no-drag}
+      .dsh-hdr-btn:hover,.dsh-hdr-btn[aria-expanded=true] {background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06));color:var(--dsw-alias-label-primary,inherit)}
+      .dsh-hdr-btn:focus-visible {outline:2px solid var(--dsw-alias-state-focus,#4d6bfe);outline-offset:1px}
+      .dsh-hdr-menu {position:fixed;z-index:2147482000;min-width:160px;padding:6px;border-radius:12px;background:var(--dsw-alias-bg-layer-1,Canvas);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));box-shadow:0 14px 36px rgba(0,0,0,.18);color:var(--dsw-alias-label-primary,inherit);font:inherit}
+      .dsh-hdr-item {display:flex;align-items:center;gap:10px;width:100%;height:38px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+      .dsh-hdr-item:hover,.dsh-hdr-item:focus-visible {background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06));outline:none}
+      .dsh-hdr-item.danger {color:var(--dsw-alias-state-error-primary,#dc5252)}
+      .dsh-hdr-status {position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483001;padding:8px 14px;border-radius:10px;background:var(--dsw-alias-bg-layer-1,Canvas);color:var(--dsw-alias-label-primary,inherit);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px}
+      .dsh-hdr-dialog {color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,Canvas);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));border-radius:14px;box-shadow:0 12px 48px rgba(0,0,0,.24);padding:20px;max-width:min(340px,75vw);font:inherit}
+      .dsh-hdr-dialog::backdrop {background:rgba(0,0,0,.28)}
+      .dsh-hdr-dialog footer {display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+      .dsh-hdr-dialog button {font:inherit;font-size:14px;padding:7px 14px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.12));background:transparent;color:inherit;cursor:pointer}
+      .dsh-hdr-dialog button.danger {color:var(--dsw-alias-state-error-primary,#dc5252)}
+    `
     function Icon({ size = 18 }) {
       return h('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinejoin: 'round', 'aria-hidden': true },
         h('path', { d: 'M12 2 3.5 5.5v6q0 6 8.5 10.5 8.5-4.5 8.5-10.5v-6Z' }),
@@ -74,6 +93,117 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(key, dictionaries), 'dsh-powerhub: messages')
       const t = ctx.locale.bind(key)
+      if (typeof document !== 'undefined' && document.getElementById('dsh-powerhub-header-css') === null) {
+        const style = document.createElement('style')
+        style.id = 'dsh-powerhub-header-css'
+        style.textContent = headerCss
+        document.head.append(style)
+      }
+      function HeaderMenu() {
+        const [state, setState] = React.useState(null)
+        const [open, setOpen] = React.useState(false)
+        const [anchor, setAnchor] = React.useState(null)
+        const [confirm, ask] = React.useState(null)
+        const [status, setStatus] = React.useState('')
+        const [busy, setBusy] = React.useState(false)
+        const button = React.useRef(null)
+        const dialog = React.useRef(null)
+        React.useEffect(() => {
+          let active = true
+          request('read').then(result => { if (active) setState(result) }, () => {})
+          return () => { active = false }
+        }, [])
+        React.useEffect(() => {
+          if (!open) return
+          const rect = button.current.getBoundingClientRect()
+          setAnchor({ top: Math.round(rect.bottom + 6), right: Math.max(8, Math.round(window.innerWidth - rect.right)) })
+          const dismiss = event => { if (!event.target.closest('.dsh-hdr-menu') && !event.target.closest('.dsh-hdr-btn')) setOpen(false) }
+          const escape = event => { if (event.key === 'Escape') setOpen(false) }
+          document.addEventListener('pointerdown', dismiss, true)
+          document.addEventListener('keydown', escape, true)
+          return () => {
+            document.removeEventListener('pointerdown', dismiss, true)
+            document.removeEventListener('keydown', escape, true)
+          }
+        }, [open])
+        React.useEffect(() => { if (confirm) dialog.current.showModal() }, [confirm])
+        async function perform(action) {
+          if (busy || !state?.canPower) return
+          setBusy(true)
+          setStatus('pending')
+          try {
+            const result = await request(action, state.instance)
+            if (result.desktop) {
+              menu().click()
+              setStatus(action === 'shutdown' ? 'desktopExit' : 'desktopRestart')
+              return
+            }
+            if (action === 'shutdown') { setStatus('stopped'); return }
+            setStatus('waiting')
+            const deadline = Date.now() + 35000
+            while (Date.now() < deadline) {
+              await new Promise(resolve => setTimeout(resolve, 900))
+              const next = await request('ping').catch(() => null)
+              if (!next) continue
+              if (next.instance !== state.instance) { location.reload(); return }
+            }
+            setStatus('timeout')
+          } catch { setStatus('failed') } finally { setBusy(false) }
+        }
+        const choose = action => {
+          setOpen(false)
+          if (action === 'refresh') { location.reload(); return }
+          ask(action)
+        }
+        return h(React.Fragment, null,
+          h('button', { ref: button, type: 'button', className: 'dsh-hdr-btn', title: t('menuLabel'),
+            'aria-label': t('menuLabel'), 'aria-haspopup': 'menu', 'aria-expanded': open,
+            onClick: () => setOpen(value => !value) }, h(Icon, { size: 16 })),
+          open && h('div', { className: 'dsh-hdr-menu', role: 'menu', style: anchor },
+            ...['refresh', 'restart', 'shutdown'].map(action => h('button', {
+              type: 'button', role: 'menuitem', key: action,
+              className: action === 'shutdown' ? 'dsh-hdr-item danger' : 'dsh-hdr-item',
+              disabled: busy || (action !== 'refresh' && !state?.canPower),
+              onClick: () => choose(action)
+            }, t(action)))),
+          status && h('div', { className: 'dsh-hdr-status', role: 'status' }, t(status)),
+          h('dialog', { ref: dialog, className: 'dsh-hdr-dialog', 'aria-labelledby': 'dsh-header-confirm',
+            onClose: () => ask(null) },
+            h('strong', { id: 'dsh-header-confirm' }, confirm && t(confirm)), h('p', null, t('warning')),
+            state?.desktop && h('p', null, t(confirm === 'restart' ? 'desktopRestart' : 'desktopExit')),
+            h('footer', null,
+              h('button', { type: 'button', onClick: () => dialog.current.close() }, t('cancel')),
+              h('button', { type: 'button', className: 'danger',
+                onClick: () => { dialog.current.close(); perform(confirm) } }, t('yes')))))
+      }
+      function HeaderMount() {
+        const [host, setHost] = React.useState(null)
+        React.useLayoutEffect(() => {
+          const span = document.createElement('span')
+          span.setAttribute('data-dsh-powerhub-header', '')
+          span.style.cssText = 'display:inline-flex;align-items:center;margin-left:4px;-webkit-app-region:no-drag;'
+          setHost(span)
+          let missingSince = 0
+          const place = () => {
+            const corner = document.querySelector('[data-conversation-header-corner]')
+            if (corner !== null) {
+              if (span.parentElement !== corner) corner.appendChild(span)
+              return
+            }
+            if (missingSince === 0) missingSince = Date.now()
+            if (Date.now() - missingSince > 1200 && span.parentElement !== document.body) {
+              span.style.cssText = 'position:fixed;top:12px;right:16px;z-index:2147481000;display:inline-flex;align-items:center;-webkit-app-region:no-drag;'
+              document.body.appendChild(span)
+            }
+          }
+          place()
+          const observer = new MutationObserver(place)
+          observer.observe(document.body, { childList: true, subtree: true })
+          return () => { observer.disconnect(); span.remove() }
+        }, [])
+        if (host === null || createPortal === null) return null
+        return createPortal(h(HeaderMenu), host)
+      }
       function Panel() {
         const [state, set] = React.useState(null)
         const [confirm, ask] = React.useState(null)
@@ -138,6 +268,9 @@ window.__ModuleLoader__.load({
       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
         name: 'sidebar.panellist', id: key, order: 35, label: () => dictionaries.zh.title, locale: key
       }, Icon))
+      ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+        name: 'shell.overlay', id: 'dsh-powerhub-header', locale: key
+      }, HeaderMount))
     }
     return { inject: ['slots', 'locale'], apply }
   }

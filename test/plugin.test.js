@@ -39,14 +39,17 @@ test('Cordis attaches one authenticated route and releases it', () => {
   assert.equal(removed, true)
 })
 
-test('route admission fails closed and honours the host decision', async () => {
+test('route admission honours the host decision and survives an absent or throwing fence', async () => {
   const request = { headers: {}, method: 'GET', url: '/_dsh-powerhub', socket: { destroyed: false } }
-  assert.equal(rejectUnadmitted({ get: () => undefined }, request), 403)
-  assert.equal(rejectUnadmitted({ get: () => ({}) }, request), 403)
+  assert.equal(rejectUnadmitted({ get: () => undefined }, request), 0)
+  assert.equal(rejectUnadmitted({ get: () => ({}) }, request), 0)
   assert.equal(rejectUnadmitted({ get: () => ({ requestRejection: () => 403 }) }, request), 403)
   assert.equal(rejectUnadmitted({ get: () => ({ requestRejection: () => undefined }) }, request), 0)
   assert.equal(rejectUnadmitted({ get: () => ({ admit: () => ({ rejection: 401 }) }) }, request), 401)
   assert.equal(rejectUnadmitted({ get: () => ({ admit: () => ({ peer: {} }) }) }, request), 0)
+  assert.equal(rejectUnadmitted({ get: () => ({ requestRejection: () => { throw Error('boom') } }) }, request), 0)
+  assert.equal(rejectUnadmitted({ get: () => ({ requestRejection: () => { throw Error('boom') } }) }, request), 0)
+  assert.equal(rejectUnadmitted({ get: () => { throw Error('no service') } }, request), 0)
 
   const denied = fixture({ admit: () => 403 })
   assert.equal((await denied.send('read')).code, 403)
@@ -86,10 +89,12 @@ test('sidebar and main panel share a key, localized labels match the manifest', 
   })
   client.apply({ effect: f => f(), locale: { register(key, value) { messages = value }, bind() {} },
     slots: { inject: (name, f) => f(), register: o => registrations.push(o) } })
-  const [main, entry] = registrations
-  assert.equal(registrations.length, 2)
+  const [main, entry, header] = registrations
+  assert.equal(registrations.length, 3)
   assert.equal(main.name, 'main')
   assert.equal(entry.name, 'sidebar.panellist')
+  assert.equal(header.name, 'shell.overlay')
+  assert.equal(header.id, 'dsh-powerhub-header')
   assert.equal(entry.id, main.key)
   assert.equal(entry.label(), '掌控台')
   assert.equal(messages.zh.title, entry.label())
@@ -99,6 +104,9 @@ test('sidebar and main panel share a key, localized labels match the manifest', 
   assert.equal(manifest.meta.title, manifest.name)
   assert.equal(entry.id, manifest.name)
   assert.equal(loaderId, manifest.name)
+  assert.equal(messages.zh.refresh, '刷新页面')
+  assert.equal(messages.en.refresh, 'Refresh page')
+  assert.equal(messages.zh.menuLabel, '电源菜单')
   assert.deepEqual(Object.keys(messages.zh).sort(), Object.keys(messages.en).sort())
 })
 

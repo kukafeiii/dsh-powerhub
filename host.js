@@ -7,23 +7,30 @@ const local = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 
 /**
  * Apply the host's own route admission to one request.
- * Fail closed: a host without the connection service, or without an admission
- * hook, must not reach plugin state. `requestRejection` is the documented gate;
- * `admit` is the same decision on hosts that expose it under that name.
+ * `auth: 'required'` on the route is the primary gate; this adds the host's
+ * Host/Origin fence when the connection service provides it. The service is
+ * optional and may throw on some profiles (Web), so a missing or failing hook
+ * falls through to the route gate and the handler's own loopback checks
+ * instead of turning every request into an error.
  * @returns 0 when admitted, otherwise the HTTP status to answer with.
  */
 export function rejectUnadmitted(ctx, req) {
-  const connection = ctx.get('connection')
-  if (!connection) return 403
-  if (typeof connection.requestRejection === 'function') return connection.requestRejection(req) || 0
-  if (typeof connection.admit === 'function') {
-    const admission = connection.admit({
-      headers: req.headers, method: req.method, url: req.url,
-      socket: req.socket, signal: req.signal
-    })
-    return admission && 'rejection' in admission ? admission.rejection : 0
+  let connection
+  try { connection = ctx.get('connection') } catch { return 0 }
+  if (!connection) return 0
+  try {
+    if (typeof connection.requestRejection === 'function') return connection.requestRejection(req) || 0
+    if (typeof connection.admit === 'function') {
+      const admission = connection.admit({
+        headers: req.headers, method: req.method, url: req.url,
+        socket: req.socket, signal: req.signal
+      })
+      return admission && 'rejection' in admission ? admission.rejection : 0
+    }
+  } catch {
+    return 0
   }
-  return 403
+  return 0
 }
 
 export function makeHandler(system) {
