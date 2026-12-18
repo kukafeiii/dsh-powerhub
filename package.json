@@ -1,12 +1,13 @@
 {
   "name": "dsh-powerhub",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "dsh-powerhub · DSH restart, shutdown and Windows sign-in startup",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kukafeiii/dsh-powerhub.git"
   },
   "homepage": "https://github.com/kukafeiii/dsh-powerhub",
+  "engines": { "dsh": ">=0.3.0-rc.2" },
   "type": "module",
   "main": "./host.js",
   "exports": {

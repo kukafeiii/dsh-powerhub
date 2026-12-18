@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { runInNewContext } from 'node:vm'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { makeHandler, apply } from '../host.js'
+import { makeHandler, apply, rejectUnadmitted } from '../host.js'
 import { startup } from '../platform/control.js'
 
 const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
@@ -37,6 +37,21 @@ test('Cordis attaches one authenticated route and releases it', () => {
   assert.equal(route.path, '/_dsh-powerhub')
   dispose()
   assert.equal(removed, true)
+})
+
+test('route admission fails closed and honours the host decision', async () => {
+  const request = { headers: {}, method: 'GET', url: '/_dsh-powerhub', socket: { destroyed: false } }
+  assert.equal(rejectUnadmitted({ get: () => undefined }, request), 403)
+  assert.equal(rejectUnadmitted({ get: () => ({}) }, request), 403)
+  assert.equal(rejectUnadmitted({ get: () => ({ requestRejection: () => 403 }) }, request), 403)
+  assert.equal(rejectUnadmitted({ get: () => ({ requestRejection: () => undefined }) }, request), 0)
+  assert.equal(rejectUnadmitted({ get: () => ({ admit: () => ({ rejection: 401 }) }) }, request), 401)
+  assert.equal(rejectUnadmitted({ get: () => ({ admit: () => ({ peer: {} }) }) }, request), 0)
+
+  const denied = fixture({ admit: () => 403 })
+  assert.equal((await denied.send('read')).code, 403)
+  const allowed = fixture({ admit: () => 0 })
+  assert.equal((await allowed.send('read')).code, 200)
 })
 
 for (const action of ['restart', 'shutdown']) test(`${action} requires confirmation and coalesces repeats`, async () => {

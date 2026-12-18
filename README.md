@@ -1,4 +1,4 @@
-# dsh-powerhub · 掌控台 1.1.0
+# dsh-powerhub · 掌控台 1.1.1
 
 左侧栏固定显示「掌控台」。主面板仅包含重启 DSH、关闭 DSH、开机自启。操作对象是 DSH 应用。语言和颜色跟随宿主，支持简体中文与英文。没有额外托盘、常驻服务或设置页。
 
@@ -6,7 +6,9 @@
 
 面向 DSH Desktop 0.3.0-rc.2（Cordis 4.2.0）开发。先打开一次 DSH 初始化 desktop profile。保存工作，从 DSH 应用菜单选择「退出」。窗口右上角的关闭按钮可能只会隐藏窗口。在安装包所在目录打开 PowerShell，使用桌面版随附的 `dsh` 命令。如果命令尚未加入 PATH，可用 `&` 加安装目录下 `resources\runtime\cli\bin\dsh.cmd` 的完整路径调用。
 
-本插件原包名为 `dsh-lifecycle`，现使用 `dsh-powerhub`，版本仍为 `1.1.0`。从旧版升级时先卸载旧包，避免重复侧栏入口；已有登录启动项会由新版识别并迁移。
+本插件原包名为 `dsh-lifecycle`，现使用 `dsh-powerhub`，当前版本 `1.1.1`。从旧版升级时先卸载旧包，避免重复侧栏入口；已有登录启动项会由新版识别并迁移。
+
+要求 DSH `>=0.3.0-rc.2`（`engines.dsh` 已限定）。1.1.1 起，插件路由除宿主自身的 `auth: 'required'` 准入外，还会在处理器入口调用宿主 `connection.requestRejection` / `connection.admit` 复核一次；宿主缺少该接口时默认拒绝（403），不会放行。
 
 ```powershell
 # 仅从本项目旧版升级时执行下一行
@@ -14,7 +16,7 @@
 # 从 GitHub 安装
 dsh plugin --profile desktop add github:kukafeiii/dsh-powerhub
 # 或在已下载的安装包目录中运行：
-$pkg = (Resolve-Path -LiteralPath '.\dsh-powerhub-1.1.0.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-powerhub-1.1.1.tgz').Path
 dsh plugin --profile desktop add $pkg
 ```
 
@@ -28,7 +30,7 @@ dsh plugin --profile desktop add $pkg
 # 从 GitHub 安装
 dsh plugin --profile web add github:kukafeiii/dsh-powerhub
 # 或使用本地安装包
-$pkg = (Resolve-Path -LiteralPath '.\dsh-powerhub-1.1.0.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-powerhub-1.1.1.tgz').Path
 dsh plugin --profile web add $pkg
 dsh web --host 127.0.0.1 --port 35186
 ```
@@ -57,7 +59,7 @@ dsh plugin --profile web remove dsh-powerhub
 ## 本机接口依据和限制
 
 - `dsh-app-boot/src/profile.ts` 读取 `dsh.bundle.patch`。`cordis.patch.yml` 以 insert 注册插件。客户端由 `window.__ModuleLoader__.load` 加载，使用 `sidebar.panellist` 和同键 `main`，参照本机 `dsh-client-ui-sidebar`、`dsh-client-ui-layout` 及 `dsh-client-ui-plugin-manager` 的槽位约定。
-- `dsh-host-webserver/src/index.ts` 的 `webServer.register` 返回路由清理函数。`host.js` 通过 `ctx.effect` 管理唯一精确路径 `/_dsh-powerhub`。要求宿主身份认证、本机请求、有效的实例标识及操作确认。桌面版 `dsh-app://app` 的请求由原生代理转发，代理会移除 Origin。
+- `dsh-host-webserver/src/index.ts` 的 `webServer.register` 返回路由清理函数。`host.js` 通过 `ctx.effect` 管理唯一精确路径 `/_dsh-powerhub`，路由声明 `auth: 'required'`，并在处理器入口按 `connection.requestRejection`（宿主提供时）或 `connection.admit` 复核宿主准入；两者都不可用时返回 403。另要求本机请求、有效的实例标识及操作确认。桌面版 `dsh-app://app` 的请求由原生代理转发，代理会移除 Origin。
 - `dsh/src/profile-boot.ts` 向插件提供 `appExit`。Desktop 的 `lib/main.js` 将 Host 作为子进程管理，单独退出 Host 会触发故障处理。发行版预加载接口未暴露直接重启整个桌面应用的命令。因此 Windows 桌面版通过 `lib/preload-app.cjs` 中已有的 `[data-windows-menu]` 打开原生应用菜单，保留用户选择退出和宿主任务提醒。此 DOM 结构属于版本相关实现。菜单缺失、全屏隐藏时请退出全屏并重新进入面板。非 Windows 桌面壳未适配，建议使用本机 Web 版。
 - `platform/reopen.js` 中的 `process.kill(pid, 0)` 仅探测进程存活，不发送终止信号。助手只在确认重启时运行。自启脚本依赖 Windows PowerShell 和 WScript.Shell，沿用系统脚本策略。
 
