@@ -77,6 +77,11 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M12 2 3.5 5.5v6q0 6 8.5 10.5 8.5-4.5 8.5-10.5v-6Z' }),
         h('path', { d: 'M6 12h3l2-4 2 8 2-4h3' }))
     }
+    function PowerIcon({ size = 18 }) {
+      return h('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+        h('path', { d: 'M12 3v8' }),
+        h('path', { d: 'M6.15 6.55a8 8 0 1 0 11.7 0' }))
+    }
     async function request(action, instance) {
       const headers = { 'X-Dsh-PowerHub': action }
       if (instance) {
@@ -158,7 +163,7 @@ window.__ModuleLoader__.load({
         return h(React.Fragment, null,
           h('button', { ref: button, type: 'button', className: 'dsh-hdr-btn', title: t('menuLabel'),
             'aria-label': t('menuLabel'), 'aria-haspopup': 'menu', 'aria-expanded': open,
-            onClick: () => setOpen(value => !value) }, h(Icon, { size: 16 })),
+            onClick: () => setOpen(value => !value) }, h(PowerIcon, { size: 16 })),
           open && h('div', { className: 'dsh-hdr-menu', role: 'menu', style: anchor },
             ...['refresh', 'restart', 'shutdown'].map(action => h('button', {
               type: 'button', role: 'menuitem', key: action,
@@ -180,26 +185,39 @@ window.__ModuleLoader__.load({
         const [host, setHost] = React.useState(null)
         React.useLayoutEffect(() => {
           const span = document.createElement('span')
+          const inlineStyle = 'display:inline-flex;align-items:center;margin-left:4px;-webkit-app-region:no-drag;'
+          const floatingStyle = 'position:fixed;top:12px;right:16px;z-index:2147481000;display:inline-flex;align-items:center;-webkit-app-region:no-drag;'
           span.setAttribute('data-dsh-powerhub-header', '')
-          span.style.cssText = 'display:inline-flex;align-items:center;margin-left:4px;-webkit-app-region:no-drag;'
+          span.style.cssText = inlineStyle
           setHost(span)
           let missingSince = 0
+          let fallbackTimer = null
           const place = () => {
             const corner = document.querySelector('[data-conversation-header-corner]')
             if (corner !== null) {
+              missingSince = 0
+              if (fallbackTimer !== null) { clearTimeout(fallbackTimer); fallbackTimer = null }
+              span.style.cssText = inlineStyle
               if (span.parentElement !== corner) corner.appendChild(span)
               return
             }
+            // The observer sees our own append too. Leave the floating button in place.
+            if (span.parentElement === document.body) return
             if (missingSince === 0) missingSince = Date.now()
-            if (Date.now() - missingSince > 1200 && span.parentElement !== document.body) {
-              span.style.cssText = 'position:fixed;top:12px;right:16px;z-index:2147481000;display:inline-flex;align-items:center;-webkit-app-region:no-drag;'
-              document.body.appendChild(span)
+            if (fallbackTimer === null) {
+              const delay = Math.max(0, 1200 - (Date.now() - missingSince))
+              fallbackTimer = setTimeout(() => {
+                fallbackTimer = null
+                if (document.querySelector('[data-conversation-header-corner]') !== null) { place(); return }
+                span.style.cssText = floatingStyle
+                document.body.appendChild(span)
+              }, delay)
             }
           }
           place()
           const observer = new MutationObserver(place)
           observer.observe(document.body, { childList: true, subtree: true })
-          return () => { observer.disconnect(); span.remove() }
+          return () => { observer.disconnect(); if (fallbackTimer !== null) clearTimeout(fallbackTimer); span.remove() }
         }, [])
         if (host === null || createPortal === null) return null
         return createPortal(h(HeaderMenu), host)

@@ -110,6 +110,16 @@ test('sidebar and main panel share a key, localized labels match the manifest', 
   assert.deepEqual(Object.keys(messages.zh).sort(), Object.keys(messages.en).sort())
 })
 
+test('header uses a power glyph and restores inline positioning after fallback', async () => {
+  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /function PowerIcon\(/)
+  assert.match(source, /h\(PowerIcon, \{ size: 16 \}\)/)
+  assert.match(source, /M12 3v8/)
+  assert.match(source, /fallbackTimer = setTimeout/)
+  assert.match(source, /span\.style\.cssText = inlineStyle/)
+  assert.match(source, /clearTimeout\(fallbackTimer\)/)
+})
+
 test('real Windows shortcut round trip, foreign conflict and legacy migration', { skip: process.platform !== 'win32' }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-powerhub-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
